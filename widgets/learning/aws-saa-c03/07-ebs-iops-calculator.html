@@ -1,0 +1,348 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bàn Thử Nghiệm Định Cỡ EBS: gp2 Khóa Dung Lượng vs gp3 Độc Lập vs io1/io2 Nitro</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #2563eb;
+      --w-ok: #059669;
+      --w-ok-bg: #ecfdf5;
+      --w-warn: #d97706;
+      --w-warn-bg: #fffbeb;
+      --w-err: #dc2626;
+      --w-err-bg: #fef2f2;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #f5f3ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #60a5fa;
+        --w-ok: #34d399;
+        --w-ok-bg: rgba(16, 185, 129, 0.16);
+        --w-warn: #fbbf24;
+        --w-warn-bg: rgba(245, 158, 11, 0.16);
+        --w-err: #f87171;
+        --w-err-bg: rgba(239, 68, 68, 0.18);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(139, 92, 246, 0.16);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-accent);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .p-btn {
+      font-size: 9.4px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover {
+      border-color: var(--w-accent);
+      color: var(--w-accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.02fr 1.28fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .controls, .results {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .c-row {
+      display: grid;
+      grid-template-columns: 68px 1fr;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.1px;
+    }
+    .c-label { font-weight: 600; white-space: nowrap; }
+    select, input[type="range"] {
+      width: 100%;
+      font-size: 10px;
+    }
+    select {
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-text);
+    }
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .val-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.8px;
+      font-weight: 700;
+      min-width: 64px;
+      text-align: right;
+      color: var(--w-accent);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px dashed var(--w-border);
+      padding-bottom: 4px;
+      gap: 6px;
+    }
+    .rec-name { font-weight: 800; font-size: 10.8px; color: var(--w-accent); }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.4px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .b-ok   { background: var(--w-ok-bg); color: var(--w-ok); border: 1px solid var(--w-ok); }
+    .b-warn { background: var(--w-warn-bg); color: var(--w-warn); border: 1px solid var(--w-warn); }
+    .b-err  { background: var(--w-err-bg); color: var(--w-err); border: 1px solid var(--w-err); }
+    .b-purp { background: var(--w-purple-bg); color: var(--w-purple); border: 1px solid var(--w-purple); }
+    .cmp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 9.6px;
+    }
+    .cmp-box {
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cmp-top { display: flex; justify-content: space-between; font-weight: 700; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .verdict {
+      font-size: 9.8px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      line-height: 1.3;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top-bar">
+      <span class="title">⚖️ Bàn Thử Nghiệm Định Cỡ EBS (Khóa 3 IOPS/GiB trên gp2 vs Độc lập gp3 vs Nitro PIOPS):</span>
+      <div class="presets">
+        <button class="p-btn" type="button" onclick="setP('boot',200,12000)">🪤 Bẫy gp2 (200G / 12k)</button>
+        <button class="p-btn" type="button" onclick="setP('boot',5334,16000)">📈 Trần gp2 (5,334G)</button>
+        <button class="p-btn" type="button" onclick="setP('db',500,45000)">🔥 DB Nitro (45k IOPS)</button>
+        <button class="p-btn" type="button" onclick="setP('multi',300,20000)">🔗 Multi-Attach</button>
+        <button class="p-btn" type="button" onclick="setP('seq',2000,500)">🌊 Big Data HDD</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="controls">
+        <div class="c-row">
+          <span class="c-label">1. Tải & Cờ:</span>
+          <select id="wk" onchange="calc()">
+            <option value="boot" selected>Boot OS + App (Cần Bootable)</option>
+            <option value="db">Critical DB (Độ trễ ổn định)</option>
+            <option value="multi">Cluster Multi-Attach (≤16 EC2)</option>
+            <option value="seq">Tuần tự Big Data / Log (Data)</option>
+          </select>
+        </div>
+        <div class="c-row">
+          <span class="c-label">2. Dung lượng:</span>
+          <div class="range-wrap">
+            <input id="sz" type="range" min="20" max="6000" step="10" value="200" oninput="calc()" />
+            <span class="val-pill" id="szLbl">200 GiB</span>
+          </div>
+        </div>
+        <div class="c-row">
+          <span class="c-label">3. Cần IOPS:</span>
+          <div class="range-wrap">
+            <input id="io" type="range" min="500" max="90000" step="500" value="12000" oninput="calc()" />
+            <span class="val-pill" id="ioLbl">12,000</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="meta-row">
+          <span class="rec-name" id="recTitle">Khuyên chọn: gp3 (SSD)</span>
+          <span class="badge b-ok" id="recBadge">~$43/tháng • Bootable ✅</span>
+        </div>
+
+        <div class="cmp-grid">
+          <div class="cmp-box">
+            <div class="cmp-top"><span>📌 gp2 (3 IOPS/GiB):</span><span class="mono" id="gp2Cost">$400/th</span></div>
+            <div id="gp2Sub" style="color:var(--w-muted);">Gốc chỉ đạt 600 IOPS → ép mua 4,000 GiB!</div>
+          </div>
+          <div class="cmp-box">
+            <div class="cmp-top"><span id="altLbl">🚀 gp3 / PIOPS:</span><span class="mono" id="altCost">$61/th</span></div>
+            <div id="altSub" style="color:var(--w-muted);">Giữ đúng 200 GiB + mua lẻ +9,000 IOPS</div>
+          </div>
+        </div>
+
+        <div class="verdict" id="verdictBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setP(w, s, i) {
+      document.getElementById("wk").value = w;
+      document.getElementById("sz").value = String(s);
+      document.getElementById("io").value = String(i);
+      calc();
+    }
+
+    function fmt(n) {
+      return n.toLocaleString("en-US");
+    }
+
+    function calc() {
+      const wk = document.getElementById("wk").value;
+      const sz = parseInt(document.getElementById("sz").value, 10);
+      const io = parseInt(document.getElementById("io").value, 10);
+
+      document.getElementById("szLbl").textContent = fmt(sz) + " GiB";
+      document.getElementById("ioLbl").textContent = fmt(io);
+
+      const gp2Native = Math.min(16000, Math.max(100, sz * 3));
+      const gp2ReqGiB = io <= 16000 ? Math.max(sz, Math.ceil(io / 3)) : null;
+      const gp2Price = gp2ReqGiB ? Math.round(gp2ReqGiB * 0.10) : null;
+
+      const gp3MinGiB = Math.max(sz, Math.ceil(io / 500));
+      const gp3ExtraIo = Math.max(0, io - 3000);
+      const gp3Price = Math.round(gp3MinGiB * 0.08 + gp3ExtraIo * 0.005);
+
+      const io2MinGiB = Math.max(sz, Math.ceil(io / 1000));
+      const io2Price = Math.round(io2MinGiB * 0.125 + Math.min(io, 32000) * 0.065 + Math.max(0, io - 32000) * 0.046);
+
+      let rec = "", badge = "", bCls = "badge b-ok", altL = "", altC = "", altS = "", msg = "";
+
+      if (gp2Price !== null && wk !== "multi") {
+        document.getElementById("gp2Cost").textContent = "~$" + fmt(gp2Price) + "/th";
+        if (gp2ReqGiB > sz) {
+          document.getElementById("gp2Sub").textContent = "Chỉ có " + fmt(gp2Native) + " IOPS → ép nâng lên " + fmt(gp2ReqGiB) + " GiB!";
+        } else {
+          document.getElementById("gp2Sub").textContent = "Đạt " + fmt(gp2Native) + " IOPS bền vững (@ 3 IOPS/GiB)";
+        }
+      } else {
+        document.getElementById("gp2Cost").textContent = "🚫 Không hỗ trợ";
+        document.getElementById("gp2Sub").textContent = wk === "multi" ? "gp2 cấm bật cờ Multi-Attach!" : "Vượt trần cứng 16,000 IOPS của gp2!";
+      }
+
+      if (wk === "multi") {
+        rec = "io1 / io2 Block Express";
+        badge = "Multi-Attach ≤ 16 EC2 • 1 AZ";
+        bCls = "badge b-purp";
+        altL = "💎 io2 Multi-Attach:";
+        altC = "~$" + fmt(io2Price) + "/th";
+        altS = "Tỷ lệ 1,000:1 • Cần Cluster FS (GFS2)";
+        msg = "🔗 <b>Bắt buộc chọn io1 / io2:</b> Chỉ dòng Provisioned IOPS mới gắn đồng thời cho tối đa <b>16 máy EC2 cùng 1 AZ</b> (cấm dùng EXT4/XFS thường).";
+      } else if (wk === "seq" && io <= 500 && sz >= 125) {
+        const st1Price = Math.round(sz * 0.045);
+        rec = "st1 (Throughput HDD)";
+        badge = "~$" + fmt(st1Price) + "/th • 500 MiB/s";
+        bCls = "badge b-warn";
+        altL = "🌊 st1 (Non-Boot HDD):";
+        altC = "~$" + fmt(st1Price) + "/th";
+        altS = "Rẻ ~45% so với SSD • Cấm làm ổ Boot!";
+        msg = "🌊 <b>Tối ưu tải tuần tự (Big Data / Data Warehouse / Log):</b> <code>st1</code> đạt 500 MiB/s giá rẻ, nhưng <b>bắt buộc không được dùng làm Boot Volume</b>.";
+      } else if (io > 80000 || (wk === "db" && io > 16000)) {
+        const nitroNote = io > 32000 ? "⚡ Bắt buộc EC2 Nitro" : "Sub-ms • 99.999% bền";
+        rec = io > 64000 ? "io2 Block Express" : "io1 / io2 (Provisioned IOPS)";
+        badge = nitroNote;
+        bCls = "badge b-purp";
+        altL = "💎 io1 / io2 PIOPS:";
+        altC = "~$" + fmt(io2Price) + "/th";
+        altS = io > 32000 ? ">32k IOPS đòi hỏi hạ tầng EC2 Nitro!" : "Cam kết IOPS ổn định cho Database";
+        msg = "💎 <b>Tải Database nhạy độ trễ / vượt ngưỡng IOPS:</b> Chọn <code>io1</code> (tối đa 64k Nitro) hoặc <code>io2 Block Express</code> (tới <b>256,000 IOPS</b>, bền 99.999%).";
+      } else {
+        rec = "gp3 (General Purpose SSD)";
+        badge = "~$" + fmt(gp3Price) + "/th • Tiết kiệm tối ưu";
+        bCls = "badge b-ok";
+        altL = "🚀 gp3 (Độc lập):";
+        altC = "~$" + fmt(gp3Price) + "/th";
+        altS = gp3MinGiB > sz ? "Cần tối thiểu " + gp3MinGiB + " GiB (tỷ lệ 500:1)" : "3,000 IOPS miễn phí + mua lẻ phần vượt";
+        const save = gp2Price ? Math.max(0, gp2Price - gp3Price) : 0;
+        msg = "✅ <b>Chuẩn mặc định hiện đại:</b> <code>gp3</code> tách rời Dung lượng và IOPS (tối đa 80k IOPS, 2,000 MiB/s)" + (save > 20 ? " — tiết kiệm <b>~$" + fmt(save) + "/tháng</b> so với mua dư đĩa <code>gp2</code>!" : ".");
+      }
+
+      document.getElementById("recTitle").textContent = "Khuyên chọn: " + rec;
+      const bEl = document.getElementById("recBadge");
+      bEl.className = bCls;
+      bEl.textContent = badge;
+      document.getElementById("altLbl").textContent = altL;
+      document.getElementById("altCost").textContent = altC;
+      document.getElementById("altSub").textContent = altS;
+      document.getElementById("verdictBox").innerHTML = msg;
+    }
+
+    calc();
+  </script>
+</body>
+</html>
+

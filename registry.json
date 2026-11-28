@@ -155,6 +155,25 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-11-28"
+                    },
+                    {
+                        "id":  "aws-saa-c03-07-ebs-iops-calculator",
+                        "title":  "Bàn Thử Nghiệm Định Cỡ EBS: Khóa 3 IOPS/GiB trên gp2 vs Độc Lập gp3 vs Nitro PIOPS",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/07-ebs-iops-calculator.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/07-ebs-iops-calculator.html",
+                        "description":  "Khám phá quan hệ giữa Dung lượng đĩa (GiB), mục tiêu IOPS và loại tải trên Amazon EBS: bẫy mua dư đĩa trên gp2 (3 IOPS/GiB, trần 5,334 GiB), tách rời độc lập trên gp3, ngưỡng 32,000 IOPS của EC2 Nitro trên io1/io2 Multi-Attach và rào cản cấm Boot của st1 HDD.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-07",
+                                     "ebs",
+                                     "iops",
+                                     "gp3",
+                                     "io2"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-11-28"
                     }
                 ]
 }
