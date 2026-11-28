@@ -138,6 +138,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-11-28"
+                    },
+                    {
+                        "id":  "aws-saa-c03-06-placement-group-advisor",
+                        "title":  "Bàn Thử Nghiệm EC2 Placement Groups: Trần 7 Máy/AZ \u0026 Bán Kính Nổ",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/06-placement-group-advisor.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/06-placement-group-advisor.html",
+                        "description":  "Mô phỏng tương tác giới hạn cứng 7 máy/AZ của Spread Placement Group, khóa 1 AZ 10 Gbps của Cluster và cô lập tủ Rack của Partition Placement Group",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-06",
+                                     "ec2",
+                                     "placement-groups"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-11-28"
                     }
                 ]
 }

@@ -1,0 +1,328 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bàn Thử Nghiệm EC2 Placement Groups: Dung Lượng Trần & Bán Kính Nổ</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #2563eb;
+      --w-ok: #059669;
+      --w-ok-bg: #ecfdf5;
+      --w-warn: #d97706;
+      --w-warn-bg: #fffbeb;
+      --w-err: #dc2626;
+      --w-err-bg: #fef2f2;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #f5f3ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #60a5fa;
+        --w-ok: #34d399;
+        --w-ok-bg: rgba(16, 185, 129, 0.16);
+        --w-warn: #fbbf24;
+        --w-warn-bg: rgba(245, 158, 11, 0.16);
+        --w-err: #f87171;
+        --w-err-bg: rgba(239, 68, 68, 0.18);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(139, 92, 246, 0.16);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11.2px;
+      font-weight: 700;
+      color: var(--w-accent);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .p-btn {
+      font-size: 9.6px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover {
+      border-color: var(--w-accent);
+      color: var(--w-accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.02fr 1.28fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .controls, .results {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .c-row {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.3px;
+    }
+    .c-label { font-weight: 600; white-space: nowrap; }
+    select, input[type="range"] {
+      width: 100%;
+      font-size: 10.2px;
+    }
+    select {
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-text);
+    }
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .val-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 48px;
+      text-align: right;
+      color: var(--w-accent);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px dashed var(--w-border);
+      padding-bottom: 4px;
+      gap: 6px;
+    }
+    .rec-name { font-weight: 800; font-size: 11px; color: var(--w-accent); }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.6px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .b-ok   { background: var(--w-ok-bg); color: var(--w-ok); border: 1px solid var(--w-ok); }
+    .b-warn { background: var(--w-warn-bg); color: var(--w-warn); border: 1px solid var(--w-warn); }
+    .b-err  { background: var(--w-err-bg); color: var(--w-err); border: 1px solid var(--w-err); }
+    .b-purp { background: var(--w-purple-bg); color: var(--w-purple); border: 1px solid var(--w-purple); }
+    .bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 9.8px;
+    }
+    .b-item { display: flex; flex-direction: column; gap: 2px; }
+    .b-lbl { display: flex; justify-content: space-between; font-weight: 600; }
+    .track {
+      height: 6px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .fill { height: 100%; transition: width 0.2s ease; }
+    .verdict {
+      font-size: 10px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      line-height: 1.32;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top-bar">
+      <span class="title">🧭 Bàn Thử Nghiệm EC2 Placement Groups (Trần 7 máy/AZ & Bán kính nổ):</span>
+      <div class="presets">
+        <button class="p-btn" type="button" onclick="setP('cluster',1,10)">⚡ HPC 10 Gbps</button>
+        <button class="p-btn" type="button" onclick="setP('spread',3,12)">🛡️ Critical (12/21)</button>
+        <button class="p-btn" type="button" onclick="setP('spread',3,28)">🚫 Chạm trần Spread!</button>
+        <button class="p-btn" type="button" onclick="setP('partition',3,42)">📦 Kafka 42 máy</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="controls">
+        <div class="c-row">
+          <span class="c-label">1. Chiến lược:</span>
+          <select id="mode" onchange="calc()">
+            <option value="spread" selected>Spread (Cô lập từng phần cứng)</option>
+            <option value="partition">Partition (Chia tới 7 Rack/AZ)</option>
+            <option value="cluster">Cluster (Gom sát mạng 10 Gbps)</option>
+          </select>
+        </div>
+        <div class="c-row">
+          <span class="c-label">2. Số vùng AZ:</span>
+          <select id="azs" onchange="calc()">
+            <option value="1">1 Availability Zone</option>
+            <option value="2">2 Availability Zones</option>
+            <option value="3" selected>3 Availability Zones</option>
+          </select>
+        </div>
+        <div class="c-row">
+          <span class="c-label">3. Đàn máy:</span>
+          <div class="range-wrap">
+            <input id="cnt" type="range" min="2" max="60" value="12" oninput="calc()" />
+            <span class="val-pill" id="cntLbl">12 EC2</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="meta-row">
+          <span class="rec-name" id="stTitle">Spread Placement Group</span>
+          <span class="badge b-ok" id="capBadge">Hợp lệ: 12 / 21 tối đa</span>
+        </div>
+
+        <div class="bars">
+          <div class="b-item">
+            <div class="b-lbl"><span>💥 Lỗi sập 1 Rack:</span><span id="rackTxt">1 máy (8%)</span></div>
+            <div class="track"><div class="fill" id="rackFill" style="width:8%;background:var(--w-ok);"></div></div>
+          </div>
+          <div class="b-item">
+            <div class="b-lbl"><span>🌪️ Lỗi sập 1 AZ:</span><span id="azTxt">4 máy (33%)</span></div>
+            <div class="track"><div class="fill" id="azFill" style="width:33%;background:var(--w-warn);"></div></div>
+          </div>
+        </div>
+
+        <div class="verdict" id="verdictBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setP(m, a, c) {
+      document.getElementById("mode").value = m;
+      document.getElementById("azs").value = String(a);
+      document.getElementById("cnt").value = String(c);
+      calc();
+    }
+
+    function calc() {
+      const m = document.getElementById("mode").value;
+      const az = parseInt(document.getElementById("azs").value, 10);
+      const n = parseInt(document.getElementById("cnt").value, 10);
+      document.getElementById("cntLbl").textContent = n + " EC2";
+
+      let title = "", badge = "", bCls = "badge b-ok", rackLost = 1, azLost = n, msg = "";
+
+      if (m === "cluster") {
+        title = "Cluster Placement Group (Khóa cứng 1 AZ)";
+        rackLost = Math.min(n, Math.ceil(n * 0.5));
+        azLost = n;
+        if (az > 1) {
+          badge = "⚠️ Ép về 1 AZ duy nhất!";
+          bCls = "badge b-warn";
+          msg = "⚡ <b>Mạng 10 Gbps cực nhanh (HPC/Big Data):</b> Cluster <b>không thể</b> trải qua " + az + " AZ — toàn bộ " + n + " máy nằm chung 1 AZ (sập AZ = mất 100% đàn máy).";
+        } else {
+          badge = "10 Gbps • Low Latency";
+          bCls = "badge b-ok";
+          msg = "⚡ <b>Tối đa thông lượng mạng (10 Gbps Enhanced Networking):</b> Tối ưu cho HPC & job Big Data cần hoàn tất cực nhanh trong 1 AZ.";
+        }
+      } else if (m === "spread") {
+        const maxCap = 7 * az;
+        title = "Spread Placement Group (" + az + " AZ)";
+        rackLost = 1;
+        azLost = Math.ceil(n / az);
+        if (n > maxCap) {
+          badge = "🚫 VƯỢT TRẦN: " + n + " > " + maxCap + " máy!";
+          bCls = "badge b-err";
+          msg = "⛔ <b>Chạm giới hạn cứng 7 máy/AZ/group</b> (" + az + " AZ × 7 = tối đa " + maxCap + " máy). Giải pháp: Chuyển sang <b>Partition Placement Group</b> cho đàn máy lớn!";
+        } else {
+          badge = "Hợp lệ: " + n + " / " + maxCap + " tối đa";
+          bCls = "badge b-ok";
+          msg = "🛡️ <b>Cô lập phần cứng cấp từng máy:</b> Mỗi EC2 nằm trên 1 Rack riêng; sập 1 Rack chỉ mất đúng <b>1 máy</b> — chuẩn vàng cho ứng dụng trọng yếu (Critical Apps).";
+        }
+      } else {
+        const totalParts = Math.min(n, 7 * az);
+        title = "Partition Placement Group (" + totalParts + " Partitions)";
+        badge = "Tối đa " + (7 * az) + " Racks • Hàng trăm EC2";
+        bCls = "badge b-purp";
+        rackLost = Math.ceil(n / totalParts);
+        azLost = Math.ceil(n / az);
+        msg = "📦 <b>Mở rộng quy mô lớn (HDFS, HBase, Cassandra, Kafka):</b> Chia " + n + " máy vào " + totalParts + " phân vùng Rack độc lập; sập 1 Partition chỉ ảnh hưởng ~" + rackLost + " máy.";
+      }
+
+      const rPct = Math.min(100, Math.round((rackLost / n) * 100));
+      const aPct = Math.min(100, Math.round((azLost / n) * 100));
+
+      document.getElementById("stTitle").textContent = title;
+      const bEl = document.getElementById("capBadge");
+      bEl.className = bCls;
+      bEl.textContent = badge;
+
+      document.getElementById("rackTxt").textContent = rackLost + " máy (" + rPct + "%)";
+      document.getElementById("azTxt").textContent = azLost + " máy (" + aPct + "%)";
+
+      const rf = document.getElementById("rackFill");
+      rf.style.width = rPct + "%";
+      rf.style.background = rPct <= 15 ? "var(--w-ok)" : (rPct <= 40 ? "var(--w-warn)" : "var(--w-err)");
+
+      const af = document.getElementById("azFill");
+      af.style.width = aPct + "%";
+      af.style.background = aPct <= 35 ? "var(--w-ok)" : (aPct <= 60 ? "var(--w-warn)" : "var(--w-err)");
+
+      document.getElementById("verdictBox").innerHTML = msg;
+    }
+
+    calc();
+  </script>
+</body>
+</html>
