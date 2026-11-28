@@ -109,7 +109,7 @@
     }
     .c-row {
       display: grid;
-      grid-template-columns: 84px 1fr;
+      grid-template-columns: 72px 1fr;
       align-items: center;
       gap: 5px;
       font-size: 10.3px;
@@ -201,11 +201,11 @@
     <div class="grid">
       <div class="controls">
         <div class="c-row">
-          <span class="c-label">1. Chiến lược:</span>
+          <span class="c-label">1. Nhóm:</span>
           <select id="mode" onchange="calc()">
-            <option value="spread" selected>Spread (Cô lập từng phần cứng)</option>
-            <option value="partition">Partition (Chia tới 7 Rack/AZ)</option>
-            <option value="cluster">Cluster (Gom sát mạng 10 Gbps)</option>
+            <option value="spread" selected>Spread (Cô lập từng máy)</option>
+            <option value="partition">Partition (Chia 7 Rack/AZ)</option>
+            <option value="cluster">Cluster (Mạng 10 Gbps)</option>
           </select>
         </div>
         <div class="c-row">
@@ -264,7 +264,7 @@
       let title = "", badge = "", bCls = "badge b-ok", rackLost = 1, azLost = n, msg = "";
 
       if (m === "cluster") {
-        title = "Cluster Placement Group (Khóa cứng 1 AZ)";
+        title = "Cluster Group (Khóa 1 AZ)";
         rackLost = Math.min(n, Math.ceil(n * 0.5));
         azLost = n;
         if (az > 1) {
@@ -278,7 +278,7 @@
         }
       } else if (m === "spread") {
         const maxCap = 7 * az;
-        title = "Spread Placement Group (" + az + " AZ)";
+        title = "Spread Group (" + az + " AZ)";
         rackLost = 1;
         azLost = Math.ceil(n / az);
         if (n > maxCap) {
@@ -292,7 +292,7 @@
         }
       } else {
         const totalParts = Math.min(n, 7 * az);
-        title = "Partition Placement Group (" + totalParts + " Partitions)";
+        title = "Partition Group (" + totalParts + " Racks)";
         badge = "Tối đa " + (7 * az) + " Racks • Hàng trăm EC2";
         bCls = "badge b-purp";
         rackLost = Math.ceil(n / totalParts);
