@@ -121,6 +121,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-11-08"
+                    },
+                    {
+                        "id":  "aws-saa-c03-05-ec2-pricing-optimizer",
+                        "title":  "Bàn Thử Nghiệm Hàm Đánh Đổi Mô Hình Mua EC2",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/05-ec2-pricing-optimizer.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/05-ec2-pricing-optimizer.html",
+                        "description":  "Khám phá hàm đánh đổi giữa Thời lượng cam kết, Khả năng chịu gián đoạn 2 phút và Ràng buộc phần cứng/AZ để chọn đúng mô hình mua EC2 tối ưu chi phí.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-05",
+                                     "ec2",
+                                     "pricing"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-11-28"
                     }
                 ]
 }

@@ -1,0 +1,337 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bàn Thử Nghiệm Mô Hình Mua & Đánh Đổi Chi Phí EC2</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #2563eb;
+      --w-ok: #059669;
+      --w-ok-bg: #ecfdf5;
+      --w-warn: #d97706;
+      --w-warn-bg: #fffbeb;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #f5f3ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #60a5fa;
+        --w-ok: #34d399;
+        --w-ok-bg: rgba(16, 185, 129, 0.16);
+        --w-warn: #fbbf24;
+        --w-warn-bg: rgba(245, 158, 11, 0.16);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(139, 92, 246, 0.16);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 8px 11px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--w-accent);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .p-btn {
+      font-size: 9.8px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover {
+      border-color: var(--w-accent);
+      color: var(--w-accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr;
+      gap: 9px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .controls, .results {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .c-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+    }
+    .c-label {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    select {
+      width: 100%;
+      font-size: 10.3px;
+      padding: 2.5px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-text);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      border-bottom: 1px dashed var(--w-border);
+      padding-bottom: 4px;
+      gap: 6px;
+    }
+    .rec-name {
+      font-weight: 800;
+      font-size: 11px;
+      color: var(--w-accent);
+    }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .b-save { background: var(--w-ok-bg); color: var(--w-ok); border: 1px solid var(--w-ok); }
+    .b-full { background: var(--w-warn-bg); color: var(--w-warn); border: 1px solid var(--w-warn); }
+    .b-spec { background: var(--w-purple-bg); color: var(--w-purple); border: 1px solid var(--w-purple); }
+    .meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10px;
+    }
+    .meter-bg {
+      flex: 1;
+      height: 7px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      background: var(--w-ok);
+      transition: width 0.2s ease;
+    }
+    .verdict {
+      font-size: 10.2px;
+      padding: 4.5px 7px;
+      border-radius: 5px;
+      line-height: 1.33;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top-bar">
+      <span class="title">💰 Bàn Thử Nghiệm Hàm Đánh Đổi Mô Hình Mua EC2 (Tham chiếu m4.large $0.10/h):</span>
+      <div class="presets">
+        <button class="p-btn" type="button" onclick="setP('short','yes','std')">⚡ Batch (-90%)</button>
+        <button class="p-btn" type="button" onclick="setP('3y','no','flex_size')">💳 Savings Plan</button>
+        <button class="p-btn" type="button" onclick="setP('3y','no','change_fam')">🔄 Convertible RI</button>
+        <button class="p-btn" type="button" onclick="setP('1y','no','byol')">🏢 BYOL Host</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="controls">
+        <div class="c-row">
+          <span class="c-label">1. Thời lượng:</span>
+          <select id="dur" onchange="calc()">
+            <option value="short">Ngắn hạn / Đột biến (&lt; 1 năm)</option>
+            <option value="1y">Chạy bền bỉ 1 năm (Cam kết)</option>
+            <option value="3y" selected>Chạy bền bỉ 3 năm (Cam kết)</option>
+          </select>
+        </div>
+        <div class="c-row">
+          <span class="c-label">2. Gián đoạn:</span>
+          <select id="intr" onchange="calc()">
+            <option value="no" selected>Cấm gián đoạn (DB / Web chính)</option>
+            <option value="yes">Chịu được thu hồi báo trước 2 phút</option>
+          </select>
+        </div>
+        <div class="c-row">
+          <span class="c-label">3. Ràng buộc:</span>
+          <select id="req" onchange="calc()">
+            <option value="flex_size" selected>Đổi được Size/OS cùng họ máy</option>
+            <option value="std">Cố định 1 cấu hình máy duy nhất</option>
+            <option value="change_fam">Đổi cả Họ máy (Family) về sau</option>
+            <option value="az_lock">Giữ chỗ cứng 1 AZ (Bật/hủy tùy ý)</option>
+            <option value="byol">License BYOL gắn Socket/Core vật lý</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="meta-row">
+          <span class="rec-name" id="optName">EC2 Savings Plans (3 năm)</span>
+          <span class="badge b-save" id="saveBadge">Tiết kiệm tới ~72%</span>
+        </div>
+        <div class="meter-wrap">
+          <span id="priceTxt" style="font-weight:700;min-width:112px;">~$0.028/h (vs $0.10)</span>
+          <div class="meter-bg"><div class="meter-fill" id="mFill" style="width:28%;"></div></div>
+        </div>
+        <div class="verdict" id="reasonBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setP(d, i, r) {
+      document.getElementById("dur").value = d;
+      document.getElementById("intr").value = i;
+      document.getElementById("req").value = r;
+      calc();
+    }
+
+    function calc() {
+      const d = document.getElementById("dur").value;
+      const i = document.getElementById("intr").value;
+      const r = document.getElementById("req").value;
+
+      let name = "", badge = "", bCls = "badge b-save", price = "", pctPay = 100, reason = "";
+
+      if (r === "byol") {
+        if (d === "short") {
+          name = "Dedicated Hosts (On-Demand)";
+          badge = "Giá theo Host vật lý";
+          bCls = "badge b-spec";
+          price = "Đắt nhất (0% giảm)";
+          pctPay = 100;
+          reason = "🏢 <b>Bắt buộc Dedicated Host:</b> Kiểm soát trực tiếp Socket/Core vật lý cho giấy phép BYOL hoặc tuân thủ nghiêm ngặt.";
+        } else {
+          name = "Dedicated Host Reservation (" + (d === "3y" ? "3 năm" : "1 năm") + ")";
+          badge = "Giảm tới ~70%";
+          bCls = "badge b-spec";
+          price = "Bao trọn Server (-70%)";
+          pctPay = 30;
+          reason = "🏢 <b>Đặt trước Host vật lý 1–3 năm:</b> Vừa kiểm soát Socket/Core cho BYOL (Oracle/Windows Server), vừa giảm tới 70%.";
+        }
+      } else if (r === "az_lock") {
+        if (d === "short") {
+          name = "On-Demand Capacity Reservations";
+          badge = "0% Giảm giá (Giữ chỗ)";
+          bCls = "badge b-full";
+          price = "$0.100/h (Dù bật hay tắt)";
+          pctPay = 100;
+          reason = "📌 <b>Đảm bảo 100% có máy tại AZ chỉ định:</b> Hủy bất cứ lúc nào, nhưng vẫn trả giá On-Demand ngay cả khi chưa chạy máy.";
+        } else {
+          name = "Capacity Reservation + Regional RI / Savings Plan";
+          badge = "Giữ chỗ AZ + Giảm ~72%";
+          bCls = "badge b-save";
+          price = "~$0.038–$0.060/h";
+          pctPay = 42;
+          reason = "🎯 <b>Kết hợp hoàn hảo:</b> Capacity Reservation khóa chắc suất phần cứng ở AZ, còn Regional RI / Savings Plan gánh chiết khấu dài hạn.";
+        }
+      } else if (i === "yes") {
+        name = d === "short" ? "EC2 Spot Instances (lowestPrice / priceCapacityOptimized)" : "EC2 Spot Fleet (priceCapacityOptimized)";
+        badge = "Tiết kiệm tới ~90%";
+        bCls = "badge b-save";
+        price = "~$0.010–$0.038/h";
+        pctPay = 15;
+        reason = "💸 <b>Rẻ nhất AWS:</b> Phù hợp Batch, Render, Phân tích dữ liệu chịu lỗi. Cảnh báo: Có thể bị thu hồi bất kỳ lúc nào (báo trước 2 phút)!";
+      } else if (d === "short") {
+        name = "EC2 On-Demand Instances";
+        badge = "0% Cam kết • Linh hoạt";
+        bCls = "badge b-full";
+        price = "$0.100/h (Trả theo giây)";
+        pctPay = 100;
+        reason = "⏱️ <b>Không trả trước, không ràng buộc:</b> Tính tiền theo giây (sau 60s đầu với Linux/Windows). Tối ưu cho tải ngắn hạn chưa đoán được.";
+      } else if (r === "change_fam") {
+        const sav = d === "3y" ? "~66%" : "~54%";
+        const pr = d === "3y" ? "~$0.034/h" : "~$0.066/h";
+        pctPay = d === "3y" ? 34 : 66;
+        name = "Convertible Reserved Instances (" + (d === "3y" ? "3 năm" : "1 năm") + ")";
+        badge = "Tiết kiệm tới " + sav;
+        price = pr + " (vs $0.10)";
+        reason = "🔄 <b>Linh hoạt đổi Họ máy:</b> Đổi được từ họ `m5` sang `c6g`/`r6g`, OS và Tenancy khi nâng cấp kiến trúc (chiết khấu thấp hơn Standard RI một chút).";
+      } else if (r === "flex_size") {
+        const sav = d === "3y" ? "~72%" : "~40–60%";
+        const pr = d === "3y" ? "~$0.028/h" : "~$0.058/h";
+        pctPay = d === "3y" ? 28 : 58;
+        name = "EC2 Instance Savings Plans (" + (d === "3y" ? "3 năm" : "1 năm") + ")";
+        badge = "Tiết kiệm tới " + sav;
+        price = pr + " (Cam kết $/giờ)";
+        reason = "💳 <b>Khuyên dùng hiện đại:</b> Cam kết $/giờ trong 1 Family + Region (vd `M5` ở `us-east-1`), tự do đổi Size (`xlarge` ↔ `2xlarge`), OS và Tenancy.";
+      } else {
+        const sav = d === "3y" ? "~72%" : "~42%";
+        const pr = d === "3y" ? "~$0.037/h" : "~$0.058/h";
+        pctPay = d === "3y" ? 37 : 58;
+        name = "Standard Reserved Instances (" + (d === "3y" ? "3 năm" : "1 năm") + ")";
+        badge = "Tiết kiệm tới " + sav;
+        price = pr + " (All Upfront rẻ nhất)";
+        reason = "🗄️ <b>Tải cố định lâu dài (Database):</b> Khóa cấu hình chuẩn để hưởng chiết khấu tối đa; có thể bán lại trên RI Marketplace nếu hết nhu cầu.";
+      }
+
+      document.getElementById("optName").textContent = name;
+      const bEl = document.getElementById("saveBadge");
+      bEl.className = bCls;
+      bEl.textContent = badge;
+      document.getElementById("priceTxt").textContent = price;
+      const fill = document.getElementById("mFill");
+      fill.style.width = pctPay + "%";
+      fill.style.background = pctPay <= 45 ? "var(--w-ok)" : (pctPay <= 70 ? "var(--w-accent)" : "var(--w-warn)");
+      document.getElementById("reasonBox").innerHTML = reason;
+    }
+
+    calc();
+  </script>
+</body>
+</html>
+
