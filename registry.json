@@ -351,6 +351,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-13"
+                    },
+                    {
+                        "id":  "aws-saa-c03-22-athena-scan-cost-sim",
+                        "title":  "Amazon Athena Cost \u0026 Scan Optimizer (/TB)",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/22-athena-scan-cost-sim.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/22-athena-scan-cost-sim.html",
+                        "description":  "Mô phỏng mức giảm dung lượng quét và chi phí truy vấn Amazon Athena (/TB) khi kết hợp định dạng cột Parquet/ORC, nén dữ liệu và phân vùng S3 (year=/month=/day=).",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-22",
+                                     "athena",
+                                     "analytics"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-13"
                     }
                 ]
 }
