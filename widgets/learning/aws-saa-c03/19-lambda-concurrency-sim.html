@@ -1,0 +1,418 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Lambda Concurrency, Noisy Neighbor &amp; Cold Start</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #ea580c;
+      --w-accent-bg: #ffedd5;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #ede9fe;
+      --w-blue: #2563eb;
+      --w-blue-bg: #dbeafe;
+      --w-green: #059669;
+      --w-green-bg: #d1fae5;
+      --w-amber: #b45309;
+      --w-amber-bg: #fef3c7;
+      --w-red: #dc2626;
+      --w-red-bg: #fee2e2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #fb923c;
+        --w-accent-bg: rgba(234, 88, 12, 0.22);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(124, 58, 237, 0.22);
+        --w-blue: #60a5fa;
+        --w-blue-bg: rgba(37, 99, 235, 0.22);
+        --w-green: #34d399;
+        --w-green-bg: rgba(16, 185, 129, 0.2);
+        --w-amber: #fbbf24;
+        --w-amber-bg: rgba(245, 158, 11, 0.2);
+        --w-red: #f87171;
+        --w-red-bg: rgba(239, 68, 68, 0.2);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 10.8px;
+      font-weight: 700;
+      color: var(--w-accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presets { display: flex; gap: 3px; flex-shrink: 0; }
+    .p-btn {
+      font-size: 8.2px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-accent); color: var(--w-accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 1px; }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--w-accent);
+      font-size: 8.5px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--w-accent);
+      cursor: pointer;
+    }
+    .mode-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .m-btn {
+      flex: 1;
+      font-size: 8.2px;
+      font-weight: 700;
+      padding: 3px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-muted);
+      cursor: pointer;
+    }
+    .m-btn.active {
+      background: var(--w-purple-bg);
+      border-color: var(--w-purple);
+      color: var(--w-purple);
+    }
+
+    /* Right Visualization */
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.4px;
+      font-weight: 700;
+      color: var(--w-muted);
+    }
+    .pool-bar {
+      width: 100%;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      overflow: hidden;
+      display: flex;
+    }
+    .seg {
+      height: 100%;
+      transition: width 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #ffffff;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .seg-a { background: #ea580c; }
+    .seg-b-warm { background: #7c3aed; }
+    .seg-b-cold { background: #2563eb; }
+    .seg-free { background: transparent; color: var(--w-muted); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .kpi {
+      border-radius: 6px;
+      padding: 4px 7px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .kpi-lbl { font-size: 7.8px; font-weight: 700; color: var(--w-muted); }
+    .kpi-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.2px;
+      font-weight: 800;
+    }
+    .c-ok { color: var(--w-green); }
+    .c-warn { color: var(--w-amber); }
+    .c-bad { color: var(--w-red); }
+    .c-purple { color: var(--w-purple); }
+
+    .verdict {
+      font-size: 8.4px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      line-height: 1.3;
+    }
+    .v-bad { background: var(--w-red-bg); color: var(--w-red); }
+    .v-ok { background: var(--w-green-bg); color: var(--w-green); }
+    .v-warn { background: var(--w-amber-bg); color: var(--w-amber); }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <div class="title">⚡ Lambda Account Concurrency Pool (Limit: 1,000 / Region)</div>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset('noisy')">🔥 Noisy Neighbor</button>
+      <button class="p-btn" onclick="applyPreset('shield')">🛡️ Reserved Shield</button>
+      <button class="p-btn" onclick="applyPreset('warm')">⚡ Provisioned Warm</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="pane">
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>🔥 Tải Fn A (Promotion ALB)</span>
+          <span class="val" id="vLoadA">1000 req</span>
+        </div>
+        <input id="sLoadA" type="range" min="100" max="1150" step="50" value="1000" oninput="render()" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>🛡️ Reserved Concurrency (Fn A)</span>
+          <span class="val" id="vResA">Không giới hạn</span>
+        </div>
+        <input id="sResA" type="range" min="0" max="800" step="100" value="0" oninput="render()" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>⚡ Provisioned Concurrency (Fn B · tải 120)</span>
+          <span class="val" id="vProvB">0 warm</span>
+        </div>
+        <input id="sProvB" type="range" min="0" max="150" step="30" value="0" oninput="render()" />
+      </div>
+
+      <div class="mode-row">
+        <button id="btnSync" class="m-btn active" onclick="setMode('sync')">Sync (API GW: 429)</button>
+        <button id="btnAsync" class="m-btn" onclick="setMode('async')">Async (S3: Retry 6h→DLQ)</button>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div>
+        <div class="bar-head">
+          <span>Phân bổ 1,000 Concurrency</span>
+          <span id="vPoolFree">Còn trống: 0</span>
+        </div>
+        <div class="pool-bar">
+          <div class="seg seg-a" id="segA"></div>
+          <div class="seg seg-b-warm" id="segBW"></div>
+          <div class="seg seg-b-cold" id="segBC"></div>
+          <div class="seg seg-free" id="segFree"></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-lbl">Fn A (ALB) · Chạy / Throttle</span>
+          <span class="kpi-val" id="kFnA">1000 / 0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-lbl">Fn B (API/S3) · Chạy / Throttle</span>
+          <span class="kpi-val" id="kFnB">0 / 120</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-lbl">Fn B Cold Start Latency</span>
+          <span class="kpi-val" id="kCold">Bị chặn</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-lbl">Hành vi khi quá tải</span>
+          <span class="kpi-val" id="kBehavior">HTTP 429</span>
+        </div>
+      </div>
+
+      <div class="verdict v-bad" id="verdict"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const LIMIT = 1000;
+  const LOAD_B = 120;
+  let invMode = 'sync';
+
+  function setMode(m) {
+    invMode = m;
+    document.getElementById('btnSync').classList.toggle('active', m === 'sync');
+    document.getElementById('btnAsync').classList.toggle('active', m === 'async');
+    render();
+  }
+
+  function applyPreset(name) {
+    if (name === 'noisy') {
+      sLoadA.value = 1000; sResA.value = 0; sProvB.value = 0; setMode('sync');
+    } else if (name === 'shield') {
+      sLoadA.value = 1000; sResA.value = 700; sProvB.value = 0; setMode('sync');
+    } else if (name === 'warm') {
+      sLoadA.value = 1000; sResA.value = 700; sProvB.value = 120; setMode('sync');
+    }
+    render();
+  }
+
+  function render() {
+    const loadA = Number(document.getElementById('sLoadA').value);
+    const resA = Number(document.getElementById('sResA').value);
+    const provB = Number(document.getElementById('sProvB').value);
+
+    document.getElementById('vLoadA').textContent = loadA + ' req';
+    document.getElementById('vResA').textContent = resA === 0 ? 'Không giới hạn' : resA + ' (trần Fn A)';
+    document.getElementById('vProvB').textContent = provB + ' warm';
+
+    // Provisioned concurrency for B is pre-allocated out of account limit (cannot exceed LIMIT - resA)
+    const maxAvailForProv = resA > 0 ? Math.max(0, LIMIT - resA) : LIMIT;
+    const effProvB = Math.min(provB, maxAvailForProv);
+
+    // Remaining pool available to Fn A
+    let capA = resA > 0 ? resA : Math.max(0, LIMIT - effProvB);
+    let runA = Math.min(loadA, capA);
+    let throtA = Math.max(0, loadA - runA);
+
+    // Pool left for Fn B (its pre-allocated warm + remaining unreserved)
+    let freeUnreserved = Math.max(0, LIMIT - (resA > 0 ? Math.max(resA, runA) : runA) - effProvB);
+    // Note: if resA > 0, unused part of resA stays locked to A!
+    let runBWarm = Math.min(LOAD_B, effProvB);
+    let needBCold = Math.max(0, LOAD_B - runBWarm);
+    let runBCold = Math.min(needBCold, freeUnreserved);
+    let throtB = Math.max(0, LOAD_B - runBWarm - runBCold);
+
+    let totalUsedVisual = runA + runBWarm + runBCold;
+    let totalFreeVisual = Math.max(0, LIMIT - totalUsedVisual);
+
+    // Update bar widths
+    document.getElementById('segA').style.width = (runA / LIMIT * 100) + '%';
+    document.getElementById('segA').textContent = runA >= 120 ? ('Fn A: ' + runA) : '';
+    document.getElementById('segBW').style.width = (runBWarm / LIMIT * 100) + '%';
+    document.getElementById('segBW').textContent = runBWarm >= 90 ? ('Warm ' + runBWarm) : '';
+    document.getElementById('segBC').style.width = (runBCold / LIMIT * 100) + '%';
+    document.getElementById('segBC').textContent = runBCold >= 90 ? ('Cold ' + runBCold) : '';
+    document.getElementById('segFree').style.width = (totalFreeVisual / LIMIT * 100) + '%';
+    document.getElementById('vPoolFree').textContent = 'Trống: ' + totalFreeVisual + ' / 1,000';
+
+    // KPIs
+    const kA = document.getElementById('kFnA');
+    kA.textContent = runA + ' chạy · ' + throtA + ' throttle';
+    kA.className = 'kpi-val ' + (throtA > 0 ? 'c-warn' : 'c-ok');
+
+    const kB = document.getElementById('kFnB');
+    kB.textContent = (runBWarm + runBCold) + ' chạy · ' + throtB + ' throttle';
+    kB.className = 'kpi-val ' + (throtB > 0 ? 'c-bad' : 'c-ok');
+
+    const kCold = document.getElementById('kCold');
+    if (throtB === LOAD_B) {
+      kCold.textContent = 'Ngẽn hoàn toàn';
+      kCold.className = 'kpi-val c-bad';
+    } else if (runBCold === 0) {
+      kCold.textContent = '0 ms (100% Warm)';
+      kCold.className = 'kpi-val c-purple';
+    } else {
+      kCold.textContent = runBCold + ' instance bị Cold Start';
+      kCold.className = 'kpi-val c-warn';
+    }
+
+    const kBeh = document.getElementById('kBehavior');
+    if (throtA === 0 && throtB === 0) {
+      kBeh.textContent = 'Không Throttle';
+      kBeh.className = 'kpi-val c-ok';
+    } else if (invMode === 'sync') {
+      kBeh.textContent = 'Trả HTTP 429 ngay';
+      kBeh.className = 'kpi-val c-bad';
+    } else {
+      kBeh.textContent = 'Retry 6h (1s→5m) → DLQ';
+      kBeh.className = 'kpi-val c-warn';
+    }
+
+    // Verdict
+    const v = document.getElementById('verdict');
+    if (throtB > 0) {
+      v.className = 'verdict v-bad';
+      v.textContent = '❌ Noisy Neighbor! Fn A nuốt hết pool nên Fn B bị chặn ' + throtB + ' req. Hãy đặt Reserved Concurrency cho Fn A để chặn trần.';
+    } else if (runBCold === 0) {
+      v.className = 'verdict v-ok';
+      v.textContent = '✅ Tối ưu: Reserved bảo vệ Fn B khỏi Fn A, Provisioned giữ 100% Warm Pool (không Cold Start).';
+    } else {
+      v.className = 'verdict v-warn';
+      v.textContent = '🛡️ Fn B đã thoát Throttle nhờ Reserved, nhưng ' + runBCold + ' req vẫn bị Cold Start — tăng Provisioned nếu cần độ trễ thấp.';
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
+

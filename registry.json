@@ -334,6 +334,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-13"
+                    },
+                    {
+                        "id":  "aws-saa-c03-19-lambda-concurrency-sim",
+                        "title":  "Mô phỏng Lambda Concurrency, Noisy Neighbor \u0026 Cold Start",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/19-lambda-concurrency-sim.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/19-lambda-concurrency-sim.html",
+                        "description":  "Kéo thử tải Fn A, đặt Reserved Concurrency bảo vệ Fn B, bật Provisioned Concurrency triệt tiêu Cold Start và đối chiếu hành vi Sync (429) vs Async (Retry 6h + DLQ).",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-19",
+                                     "lambda",
+                                     "serverless"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-13"
                     }
                 ]
 }
