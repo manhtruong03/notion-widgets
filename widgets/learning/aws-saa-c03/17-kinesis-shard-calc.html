@@ -1,0 +1,379 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bộ tính Shard &amp; Chế độ Kinesis Data Streams</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #ede9fe;
+      --w-green: #059669;
+      --w-green-bg: #d1fae5;
+      --w-amber: #b45309;
+      --w-amber-bg: #fef3c7;
+      --w-red: #dc2626;
+      --w-red-bg: #fee2e2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(124, 58, 237, 0.22);
+        --w-green: #34d399;
+        --w-green-bg: rgba(16, 185, 129, 0.2);
+        --w-amber: #fbbf24;
+        --w-amber-bg: rgba(245, 158, 11, 0.2);
+        --w-red: #f87171;
+        --w-red-bg: rgba(239, 68, 68, 0.2);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-purple);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presets { display: flex; gap: 3px; flex-shrink: 0; }
+    .p-btn {
+      font-size: 8.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-purple); color: var(--w-purple); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.08fr 1.12fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8.8px;
+      font-weight: 700;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--w-purple);
+      font-size: 8.8px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--w-purple);
+      cursor: pointer;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .mode-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+    }
+    .m-btn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 3px 4px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-muted);
+      cursor: pointer;
+    }
+    .m-btn.active {
+      background: var(--w-purple-bg);
+      border-color: var(--w-purple);
+      color: var(--w-purple);
+    }
+
+    .verdict {
+      border-radius: 7px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--w-border);
+    }
+    .v-ok { background: var(--w-green-bg); border-color: var(--w-green); color: var(--w-green); }
+    .v-err { background: var(--w-red-bg); border-color: var(--w-red); color: var(--w-red); }
+    .v-title { font-size: 10px; font-weight: 800; }
+    .v-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.3px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: var(--w-bg);
+      white-space: nowrap;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .m-box {
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .m-k { font-size: 7.4px; font-weight: 700; color: var(--w-muted); text-transform: uppercase; }
+    .m-v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--w-text);
+      margin-top: 1px;
+    }
+
+    .bar-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.8px;
+      font-weight: 700;
+      color: var(--w-muted);
+    }
+    .track {
+      position: relative;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    .note {
+      font-size: 8.2px;
+      color: var(--w-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <div class="title">🌊 Bộ tính Shard Kinesis Data Streams (1 MB/s IN · 2 MB/s OUT · Standard vs EFO)</div>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset(5, 4, 2, 'std', 6)">Quiz 5 (Bình thường)</button>
+      <button class="p-btn" onclick="applyPreset(10, 8, 2, 'std', 6)">Quiz 5 (Spike 2x)</button>
+      <button class="p-btn" onclick="applyPreset(6, 5, 4, 'efo', 6)">4 Consumers · EFO</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="pane">
+      <div class="row-2">
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Ghi (MB/s)</span><span class="val" id="mb-lbl">5 MB/s</span></div>
+          <input type="range" id="mb" min="1" max="30" step="1" value="5" oninput="update()" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Records/s</span><span class="val" id="rec-lbl">4K/s</span></div>
+          <input type="range" id="rec" min="1" max="30" step="1" value="4" oninput="update()" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Số Consumers</span><span class="val" id="con-lbl">2 apps</span></div>
+          <input type="range" id="con" min="1" max="5" step="1" value="2" oninput="update()" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Chế độ đọc</span><span class="val" id="mode-lbl">Shared</span></div>
+          <div class="mode-btns">
+            <button class="m-btn active" id="m-std" onclick="setMode('std')">Standard</button>
+            <button class="m-btn" id="m-efo" onclick="setMode('efo')">EFO Push</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Số Shard đang cấp phát (Provisioned)</span><span class="val" id="prov-lbl">6 shards</span></div>
+        <input type="range" id="prov" min="1" max="30" step="1" value="6" oninput="update()" />
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="verdict v-ok" id="verdict">
+        <span class="v-title" id="v-title">✅ Đủ năng lực (An toàn)</span>
+        <span class="v-pill" id="v-pill">Cần 5 / Có 6 shards</span>
+      </div>
+
+      <div class="metrics">
+        <div class="m-box">
+          <div class="m-k">Shard Ghi (IN)</div>
+          <div class="m-v" id="in-out">5</div>
+        </div>
+        <div class="m-box">
+          <div class="m-k">Shard Đọc (OUT)</div>
+          <div class="m-v" id="out-out">5</div>
+        </div>
+        <div class="m-box">
+          <div class="m-k">Tối thiểu Cần</div>
+          <div class="m-v" id="req-out">5 shards</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-head">
+          <span>Tải sử dụng so với Shards đã cấp</span>
+          <span id="util-pct">83%</span>
+        </div>
+        <div class="track">
+          <div class="fill" id="bar-fill" style="width:83%; background:var(--w-green);"></div>
+        </div>
+      </div>
+
+      <div class="note" id="note-out">6 shards đáp ứng đủ 5 MB/s ghi &amp; 10 MB/s tổng đọc chia sẻ (6×2 = 12 MB/s).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let readMode = 'std';
+
+  function setMode(m) {
+    readMode = m;
+    document.getElementById('m-std').classList.toggle('active', m === 'std');
+    document.getElementById('m-efo').classList.toggle('active', m === 'efo');
+    document.getElementById('mode-lbl').textContent = m === 'std' ? 'Shared 2MB/s' : 'EFO 2MB/s/c';
+    update();
+  }
+
+  function applyPreset(mb, rec, con, mode, prov) {
+    document.getElementById('mb').value = mb;
+    document.getElementById('rec').value = rec;
+    document.getElementById('con').value = con;
+    document.getElementById('prov').value = prov;
+    setMode(mode);
+  }
+
+  function update() {
+    const mb = Number(document.getElementById('mb').value);
+    const recK = Number(document.getElementById('rec').value);
+    const consumers = Number(document.getElementById('con').value);
+    const prov = Number(document.getElementById('prov').value);
+
+    document.getElementById('mb-lbl').textContent = mb + ' MB/s';
+    document.getElementById('rec-lbl').textContent = recK + 'K/s';
+    document.getElementById('con-lbl').textContent = consumers + ' apps';
+    document.getElementById('prov-lbl').textContent = prov + ' shards';
+
+    // Write: 1 MB/s OR 1,000 records/s per shard
+    const writeShards = Math.max(Math.ceil(mb / 1), Math.ceil(recK / 1));
+    // Read: Standard = 2 MB/s shared across all consumers; EFO = 2 MB/s per consumer per shard
+    const totalReadMB = readMode === 'std' ? (mb * consumers) : mb;
+    const readShards = Math.ceil(totalReadMB / 2);
+    const reqShards = Math.max(writeShards, readShards);
+
+    document.getElementById('in-out').textContent = writeShards;
+    document.getElementById('out-out').textContent = readShards;
+    document.getElementById('req-out').textContent = reqShards + ' shards';
+
+    const pct = Math.round((reqShards / prov) * 100);
+    document.getElementById('util-pct').textContent = pct + '%';
+
+    const verdict = document.getElementById('verdict');
+    const vTitle = document.getElementById('v-title');
+    const vPill = document.getElementById('v-pill');
+    const fill = document.getElementById('bar-fill');
+    const note = document.getElementById('note-out');
+
+    fill.style.width = Math.min(100, Math.max(5, pct)) + '%';
+
+    if (prov < reqShards) {
+      verdict.className = 'verdict v-err';
+      vTitle.textContent = '🚨 ProvisionedThroughputExceeded!';
+      vPill.textContent = 'Thiếu ' + (reqShards - prov) + ' shards';
+      fill.style.background = 'var(--w-red)';
+      const bottleneck = writeShards >= readShards ? 'Ghi (1 MB/s hoặc 1K rec/s)' : 'Đọc chia sẻ (' + consumers + ' apps × ' + mb + ' MB/s)';
+      note.textContent = 'Nghẽn ' + bottleneck + ' → Tăng lên ≥ ' + reqShards + ' shards hoặc chuyển On-Demand Mode.';
+    } else {
+      verdict.className = 'verdict v-ok';
+      vTitle.textContent = '✅ Đủ năng lực (Không lỗi Throttling)';
+      vPill.textContent = 'Cần ' + reqShards + ' / Có ' + prov;
+      fill.style.background = 'var(--w-green)';
+      if (readMode === 'efo' && consumers > 1) {
+        note.textContent = 'Enhanced Fan-Out cấp riêng 2 MB/s/shard/consumer → không bị nghẽn đọc khi nhiều app.';
+      } else {
+        note.textContent = prov + ' shards đáp ứng tối đa ' + prov + ' MB/s ghi & ' + (prov * 2) + ' MB/s tổng đọc.';
+      }
+    }
+  }
+  update();
+</script>
+</body>
+</html>
+

@@ -302,6 +302,21 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-17-kinesis-shard-calc",
+                        "title":  "Bộ tính Shard \u0026 Chế độ Kinesis Data Streams",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/17-kinesis-shard-calc.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/17-kinesis-shard-calc.html",
+                        "description":  "Thử nghiệm tốc độ ghi (MB/s, records/s), số consumer và chế độ đọc Standard vs Enhanced Fan-Out để tính số shard tối thiểu và phát hiện lỗi ProvisionedThroughputExceeded.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-17"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
