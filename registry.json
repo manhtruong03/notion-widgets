@@ -270,6 +270,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-15-edge-latency-failover-sim",
+                        "title":  "Mô phỏng Độ trễ Toàn cầu \u0026 Chọn Kiến trúc: CloudFront vs Global Accelerator",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/15-edge-latency-failover-sim.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/15-edge-latency-failover-sim.html",
+                        "description":  "Thử nghiệm tác động của giao thức (HTTP vs TCP/UDP), tỷ lệ Cache Hit, độ trễ Public Internet và yêu cầu 2 Static IP để chọn giữa Amazon CloudFront và AWS Global Accelerator.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-15",
+                                     "cloudfront",
+                                     "global-accelerator"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
