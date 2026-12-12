@@ -224,6 +224,22 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-12-s3-storage-class-calculator",
+                        "title":  "So sánh Chi phí \u0026 Đánh đổi S3 Storage Classes",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/12-s3-storage-class-calculator.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/12-s3-storage-class-calculator.html",
+                        "description":  "Mô phỏng tác động của dung lượng lưu trữ, tỷ lệ đọc hàng tháng, thời gian lưu tối thiểu (30/90/180 ngày) và yêu cầu độ trễ lên tổng chi phí của 6 lớp lưu trữ Amazon S3",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-12",
+                                     "s3"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
