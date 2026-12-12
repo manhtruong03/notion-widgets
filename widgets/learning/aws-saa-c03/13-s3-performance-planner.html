@@ -1,0 +1,325 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Thông lượng S3 Prefix &amp; Ngưỡng Tải tệp</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #2563eb;
+      --w-green: #059669;
+      --w-green-bg: #d1fae5;
+      --w-amber: #b45309;
+      --w-amber-bg: #fef3c7;
+      --w-red: #b91c1c;
+      --w-red-bg: #fee2e2;
+      --w-purple: #6d28d9;
+      --w-purple-bg: #ede9fe;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #60a5fa;
+        --w-green: #34d399;
+        --w-green-bg: rgba(16, 185, 129, 0.2);
+        --w-amber: #fbbf24;
+        --w-amber-bg: rgba(245, 158, 11, 0.2);
+        --w-red: #f87171;
+        --w-red-bg: rgba(239, 68, 68, 0.2);
+        --w-purple: #c4b5fd;
+        --w-purple-bg: rgba(139, 92, 246, 0.2);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presets { display: flex; gap: 3px; flex-shrink: 0; }
+    .p-btn {
+      font-size: 8.6px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-accent); color: var(--w-accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1.25fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.4px;
+      font-weight: 700;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--w-accent);
+      font-size: 9.4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      cursor: pointer;
+      accent-color: var(--w-accent);
+    }
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--w-muted);
+    }
+    .chk-row input { cursor: pointer; accent-color: var(--w-accent); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .m-box {
+      border: 1px solid var(--w-border);
+      border-radius: 7px;
+      padding: 5px 7px;
+      background: var(--w-surface);
+    }
+    .m-lbl { font-size: 8.5px; font-weight: 700; color: var(--w-muted); }
+    .m-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--w-green);
+      margin-top: 1px;
+    }
+    .m-num.put { color: var(--w-accent); }
+
+    .lanes-viz {
+      display: flex;
+      gap: 3px;
+      height: 10px;
+    }
+    .lane-dot {
+      flex: 1;
+      border-radius: 3px;
+      background: var(--w-border);
+      transition: background 0.15s;
+    }
+    .lane-dot.on { background: var(--w-green); }
+
+    .verdict {
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 9.2px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .verdict.ok { background: var(--w-green-bg); color: var(--w-green); }
+    .verdict.rec { background: var(--w-amber-bg); color: var(--w-amber); }
+    .verdict.must { background: var(--w-red-bg); color: var(--w-red); }
+    .sub-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.4px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--w-purple-bg);
+      color: var(--w-purple);
+      white-space: nowrap;
+    }
+    .foot-note {
+      font-size: 8.6px;
+      color: var(--w-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <div class="title">⚡ Mô phỏng Thông lượng S3 Prefix &amp; Chiến lược Truyền tệp</div>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset(4, 250, false)">4 Prefix · 250 MB</button>
+      <button class="p-btn" onclick="applyPreset(1, 10240, true)">10 GB Toàn cầu</button>
+      <button class="p-btn" onclick="applyPreset(8, 25600, true)">8 Prefix · 25 GB</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="pane">
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>Số Prefix song song</span>
+          <span class="val" id="pfxVal">4 prefixes</span>
+        </div>
+        <input id="pfx" type="range" min="1" max="10" step="1" value="4" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>Kích thước tệp tải lên</span>
+          <span class="val" id="szVal">250 MB</span>
+        </div>
+        <input id="sz" type="range" min="0" max="100" step="1" value="48" oninput="render()" />
+      </div>
+      <label class="chk-row">
+        <input id="global" type="checkbox" onchange="render()" />
+        <span>Tải xuyên lục địa / Mạng Internet kém ổn định</span>
+      </label>
+    </div>
+
+    <div class="pane">
+      <div class="metrics">
+        <div class="m-box">
+          <div class="m-lbl">PUT / COPY / POST / DELETE</div>
+          <div class="m-num put" id="putRps">14,000 /s</div>
+        </div>
+        <div class="m-box">
+          <div class="m-lbl">GET / HEAD</div>
+          <div class="m-num" id="getRps">22,000 /s</div>
+        </div>
+      </div>
+      <div class="lanes-viz" id="lanesViz"></div>
+      <div class="verdict rec" id="verdictBox">
+        <span id="verdictText">Khuyến nghị Multipart (&gt; 100 MB)</span>
+        <span class="sub-tag" id="accelTag">Standard Route</span>
+      </div>
+      <div class="foot-note">
+        <span id="chunkInfo">Độ trễ byte đầu: 100–200 ms</span>
+        <span id="abortTip">Bật Lifecycle Abort Multipart</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Logarithmic slider 0..100 maps 10 MB -> 50,000 MB (50 GB)
+  function sliderToMb(v) {
+    const min = Math.log(10);
+    const max = Math.log(51200);
+    return Math.round(Math.exp(min + (v / 100) * (max - min)));
+  }
+  function mbToSlider(mb) {
+    const min = Math.log(10);
+    const max = Math.log(51200);
+    return Math.round(((Math.log(mb) - min) / (max - min)) * 100);
+  }
+  function fmtSize(mb) {
+    if (mb >= 1024) return (mb / 1024).toFixed(mb >= 10240 ? 0 : 1) + ' GB';
+    return mb + ' MB';
+  }
+  function applyPreset(p, mb, isGlobal) {
+    document.getElementById('pfx').value = p;
+    document.getElementById('sz').value = mbToSlider(mb);
+    document.getElementById('global').checked = isGlobal;
+    render();
+  }
+  function render() {
+    const p = parseInt(document.getElementById('pfx').value, 10);
+    const mb = sliderToMb(parseInt(document.getElementById('sz').value, 10));
+    const isGlobal = document.getElementById('global').checked;
+
+    document.getElementById('pfxVal').textContent = p + (p === 1 ? ' prefix' : ' prefixes');
+    document.getElementById('szVal').textContent = fmtSize(mb);
+    document.getElementById('putRps').textContent = (p * 3500).toLocaleString('en-US') + ' /s';
+    document.getElementById('getRps').textContent = (p * 5500).toLocaleString('en-US') + ' /s';
+
+    const lanes = document.getElementById('lanesViz');
+    lanes.innerHTML = '';
+    for (let i = 1; i <= 10; i++) {
+      const d = document.createElement('div');
+      d.className = 'lane-dot' + (i <= p ? ' on' : '');
+      lanes.appendChild(d);
+    }
+
+    const vBox = document.getElementById('verdictBox');
+    const vText = document.getElementById('verdictText');
+    const aTag = document.getElementById('accelTag');
+    const cInfo = document.getElementById('chunkInfo');
+    const aTip = document.getElementById('abortTip');
+
+    if (mb > 5120) {
+      vBox.className = 'verdict must';
+      vText.textContent = 'BẮT BUỘC Multipart Upload (> 5 GB)';
+      cInfo.textContent = 'Single PUT bị từ chối · Chia mảnh song song';
+      aTip.textContent = '⚠️ Nhớ Lifecycle Abort Incomplete';
+    } else if (mb > 100) {
+      vBox.className = 'verdict rec';
+      vText.textContent = 'Khuyến nghị Multipart (> 100 MB)';
+      cInfo.textContent = 'Tăng băng thông & retry từng mảnh lỗi';
+      aTip.textContent = 'Nhớ Lifecycle Abort Incomplete';
+    } else {
+      vBox.className = 'verdict ok';
+      vText.textContent = 'Single PUT hợp lệ (≤ 100 MB)';
+      cInfo.textContent = 'Độ trễ byte đầu: 100–200 ms';
+      aTip.textContent = 'Byte-Range Fetch nếu chỉ đọc Header';
+    }
+
+    aTag.textContent = isGlobal ? '+ Transfer Acceleration' : 'Standard Endpoint';
+  }
+  render();
+</script>
+</body>
+</html>
+

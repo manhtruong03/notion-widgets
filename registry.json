@@ -240,6 +240,21 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-13-s3-performance-planner",
+                        "title":  "Mô phỏng Thông lượng S3 Prefix \u0026 Ngưỡng Tải tệp",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/13-s3-performance-planner.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/13-s3-performance-planner.html",
+                        "description":  "Kéo thử số Prefix và kích thước tệp để thấy tốc độ mở rộng PUT/GET tuyến tính và ngưỡng bắt buộc Multipart Upload + Transfer Acceleration",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-13"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
