@@ -1,0 +1,433 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Co giãn 2 Tầng ECS (EC2 Capacity Provider vs Fargate)</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #ea580c;
+      --w-accent-bg: #ffedd5;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #ede9fe;
+      --w-green: #059669;
+      --w-green-bg: #d1fae5;
+      --w-amber: #b45309;
+      --w-amber-bg: #fef3c7;
+      --w-red: #dc2626;
+      --w-red-bg: #fee2e2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #fb923c;
+        --w-accent-bg: rgba(234, 88, 12, 0.22);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(124, 58, 237, 0.22);
+        --w-green: #34d399;
+        --w-green-bg: rgba(16, 185, 129, 0.2);
+        --w-amber: #fbbf24;
+        --w-amber-bg: rgba(245, 158, 11, 0.2);
+        --w-red: #f87171;
+        --w-red-bg: rgba(239, 68, 68, 0.2);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presets { display: flex; gap: 3px; flex-shrink: 0; }
+    .p-btn {
+      font-size: 8.4px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-accent); color: var(--w-accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8.6px;
+      font-weight: 700;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--w-accent);
+      font-size: 8.6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--w-accent);
+      cursor: pointer;
+    }
+    input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .mode-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+    }
+    .m-btn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 7.9px;
+      font-weight: 700;
+      padding: 3px 4px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-muted);
+      cursor: pointer;
+    }
+    .m-btn.active {
+      background: var(--w-accent-bg);
+      border-color: var(--w-accent);
+      color: var(--w-accent);
+    }
+    .m-btn.active-p {
+      background: var(--w-purple-bg);
+      border-color: var(--w-purple);
+      color: var(--w-purple);
+    }
+    .m-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .verdict {
+      border-radius: 7px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--w-border);
+    }
+    .v-ok { background: var(--w-green-bg); border-color: var(--w-green); color: var(--w-green); }
+    .v-warn { background: var(--w-amber-bg); border-color: var(--w-amber); color: var(--w-amber); }
+    .v-err { background: var(--w-red-bg); border-color: var(--w-red); color: var(--w-red); }
+    .v-purp { background: var(--w-purple-bg); border-color: var(--w-purple); color: var(--w-purple); }
+    .v-title { font-size: 9.8px; font-weight: 800; }
+    .v-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.1px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: var(--w-bg);
+      white-space: nowrap;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .m-box {
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .m-k { font-size: 7.2px; font-weight: 700; color: var(--w-muted); text-transform: uppercase; }
+    .m-v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.2px;
+      font-weight: 800;
+      color: var(--w-text);
+      margin-top: 1px;
+    }
+
+    .bar-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.7px;
+      font-weight: 700;
+      color: var(--w-muted);
+    }
+    .track {
+      position: relative;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    .note {
+      font-size: 8.1px;
+      color: var(--w-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <div class="title">📦 Mô phỏng Co giãn 2 Tầng ECS: Service Tasks vs EC2 Capacity Provider &amp; Fargate</div>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset('ec2', 7, 1, 2, false)">EC2 Kẹt Pending</button>
+      <button class="p-btn" onclick="applyPreset('ec2', 7, 1, 2, true)">Bật Capacity Provider</button>
+      <button class="p-btn" onclick="applyPreset('fargate', 7, 1, 2, false)">Chuyển Fargate</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="pane">
+      <div class="row-2">
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Launch Type</span><span class="val" id="lt-lbl">EC2</span></div>
+          <div class="mode-btns">
+            <button class="m-btn active" id="lt-ec2" onclick="setLaunch('ec2')">EC2 Host</button>
+            <button class="m-btn" id="lt-fg" onclick="setLaunch('fargate')">Fargate</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Capacity Provider</span><span class="val" id="cp-lbl">OFF</span></div>
+          <div class="mode-btns">
+            <button class="m-btn active" id="cp-off" onclick="setCP(false)">Tắt</button>
+            <button class="m-btn" id="cp-on" onclick="setCP(true)">Bật ASG</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="ctrl">
+          <div class="ctrl-head"><span>Desired Tasks</span><span class="val" id="t-lbl">4 tasks</span></div>
+          <input type="range" id="tasks" min="1" max="12" step="1" value="4" oninput="update()" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>RAM / Task</span><span class="val" id="ram-lbl">1.0 GB</span></div>
+          <input type="range" id="ram" min="0.5" max="2" step="0.5" value="1" oninput="update()" />
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Số EC2 hiện có (t3.small · 2 GB RAM usable/máy)</span><span class="val" id="ec2-lbl">2 EC2</span></div>
+        <input type="range" id="ec2" min="1" max="6" step="1" value="2" oninput="update()" />
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="verdict v-ok" id="verdict">
+        <span class="v-title" id="v-title">✅ Tất cả Task đang chạy</span>
+        <span class="v-pill" id="v-pill">4 / 4 Running</span>
+      </div>
+
+      <div class="metrics">
+        <div class="m-box">
+          <div class="m-k">Running Tasks</div>
+          <div class="m-v" id="run-out">4</div>
+        </div>
+        <div class="m-box">
+          <div class="m-k">Pending (Thiếu RAM)</div>
+          <div class="m-v" id="pend-out">0</div>
+        </div>
+        <div class="m-box">
+          <div class="m-k">EC2 Thực chạy</div>
+          <div class="m-v" id="host-out">2 máy</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-head">
+          <span id="bar-lbl">Tỷ lệ chiếm dụng RAM trên Cụm EC2</span>
+          <span id="util-pct">100%</span>
+        </div>
+        <div class="track">
+          <div class="fill" id="bar-fill" style="width:100%; background:var(--w-green);"></div>
+        </div>
+      </div>
+
+      <div class="note" id="note-out">4 tasks × 1.0 GB = 4.0 GB vừa đủ 2 EC2 (4.0 GB usable).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let launchType = 'ec2';
+  let capProvider = false;
+  const RAM_PER_EC2 = 2.0; // GB usable per t3.small container instance
+
+  function setLaunch(lt) {
+    launchType = lt;
+    document.getElementById('lt-ec2').className = 'm-btn' + (lt === 'ec2' ? ' active' : '');
+    document.getElementById('lt-fg').className = 'm-btn' + (lt === 'fargate' ? ' active-p' : '');
+    document.getElementById('lt-lbl').textContent = lt === 'ec2' ? 'EC2' : 'Serverless';
+    document.getElementById('ec2').disabled = (lt === 'fargate');
+    document.getElementById('cp-off').disabled = (lt === 'fargate');
+    document.getElementById('cp-on').disabled = (lt === 'fargate');
+    update();
+  }
+
+  function setCP(on) {
+    if (launchType === 'fargate') return;
+    capProvider = on;
+    document.getElementById('cp-off').className = 'm-btn' + (!on ? ' active' : '');
+    document.getElementById('cp-on').className = 'm-btn' + (on ? ' active' : '');
+    document.getElementById('cp-lbl').textContent = on ? 'Auto ASG' : 'OFF';
+    update();
+  }
+
+  function applyPreset(lt, tasks, ram, ec2, cp) {
+    document.getElementById('tasks').value = tasks;
+    document.getElementById('ram').value = ram;
+    document.getElementById('ec2').value = ec2;
+    launchType = lt;
+    capProvider = cp;
+    setLaunch(lt);
+    if (lt === 'ec2') setCP(cp);
+  }
+
+  function update() {
+    const desired = Number(document.getElementById('tasks').value);
+    const ramPerTask = Number(document.getElementById('ram').value);
+    const baseEc2 = Number(document.getElementById('ec2').value);
+    const totalReqRam = desired * ramPerTask;
+
+    document.getElementById('t-lbl').textContent = desired + ' tasks';
+    document.getElementById('ram-lbl').textContent = ramPerTask.toFixed(1) + ' GB';
+    document.getElementById('ec2-lbl').textContent = launchType === 'fargate' ? '0 (Serverless)' : baseEc2 + ' EC2';
+
+    const verdict = document.getElementById('verdict');
+    const vTitle = document.getElementById('v-title');
+    const vPill = document.getElementById('v-pill');
+    const fill = document.getElementById('bar-fill');
+    const note = document.getElementById('note-out');
+
+    if (launchType === 'fargate') {
+      document.getElementById('run-out').textContent = desired;
+      document.getElementById('pend-out').textContent = '0';
+      document.getElementById('host-out').textContent = '0 EC2';
+      document.getElementById('bar-lbl').textContent = 'Cấp phát Serverless Fargate (Trả đúng lượng dùng)';
+      document.getElementById('util-pct').textContent = totalReqRam.toFixed(1) + ' GB';
+      fill.style.width = '100%';
+      fill.style.background = 'var(--w-purple)';
+      verdict.className = 'verdict v-purp';
+      vTitle.textContent = '☁️ Fargate: Mở rộng tức thì 1 tầng';
+      vPill.textContent = desired + ' / ' + desired + ' Running';
+      note.textContent = 'Không cần quản lý EC2 hay Capacity Provider → tăng Desired Tasks là chạy đủ ' + desired + ' tasks (' + totalReqRam.toFixed(1) + ' GB).';
+      return;
+    }
+
+    const tasksPerHost = Math.floor(RAM_PER_EC2 / ramPerTask);
+    const neededEc2 = Math.ceil(desired / Math.max(1, tasksPerHost));
+    let actualEc2 = baseEc2;
+    let autoAdded = 0;
+
+    if (capProvider && neededEc2 > baseEc2) {
+      actualEc2 = neededEc2;
+      autoAdded = neededEc2 - baseEc2;
+    }
+
+    const maxFit = actualEc2 * tasksPerHost;
+    const running = Math.min(desired, maxFit);
+    const pending = desired - running;
+    const totalCapRam = actualEc2 * RAM_PER_EC2;
+    const utilPct = Math.round((totalReqRam / totalCapRam) * 100);
+
+    document.getElementById('run-out').textContent = running;
+    document.getElementById('pend-out').textContent = pending;
+    document.getElementById('host-out').textContent = autoAdded > 0 ? (baseEc2 + '+' + autoAdded + ' EC2') : (actualEc2 + ' máy');
+    document.getElementById('bar-lbl').textContent = 'Tỷ lệ RAM yêu cầu / Cụm EC2 (' + totalReqRam.toFixed(1) + ' / ' + totalCapRam.toFixed(1) + ' GB)';
+    document.getElementById('util-pct').textContent = utilPct + '%';
+    fill.style.width = Math.min(100, Math.max(6, utilPct)) + '%';
+
+    if (pending > 0) {
+      verdict.className = 'verdict v-err';
+      vTitle.textContent = '🚨 Kẹt ' + pending + ' Task ở trạng thái PENDING!';
+      vPill.textContent = running + ' / ' + desired + ' Running';
+      fill.style.background = 'var(--w-red)';
+      note.textContent = 'Service Auto Scaling tăng Task nhưng ' + baseEc2 + ' EC2 chỉ chứa được ' + maxFit + ' tasks → Bật Capacity Provider hoặc thêm EC2!';
+    } else if (autoAdded > 0) {
+      verdict.className = 'verdict v-warn';
+      vTitle.textContent = '⚡ Capacity Provider tự mở rộng +' + autoAdded + ' EC2';
+      vPill.textContent = desired + ' / ' + desired + ' Running';
+      fill.style.background = 'var(--w-amber)';
+      note.textContent = 'Cluster tự gọi ASG nâng từ ' + baseEc2 + ' → ' + actualEc2 + ' EC2 để đặt đủ ' + desired + ' tasks (' + totalReqRam.toFixed(1) + ' GB).';
+    } else {
+      verdict.className = 'verdict v-ok';
+      vTitle.textContent = '✅ Cụm EC2 đủ chỗ cho mọi Task';
+      vPill.textContent = desired + ' / ' + desired + ' Running';
+      fill.style.background = 'var(--w-green)';
+      note.textContent = baseEc2 + ' EC2 (' + totalCapRam.toFixed(1) + ' GB) chứa tối đa ' + maxFit + ' tasks loại ' + ramPerTask.toFixed(1) + ' GB.';
+    }
+  }
+  update();
+</script>
+</body>
+</html>
+
