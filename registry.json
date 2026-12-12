@@ -255,6 +255,21 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-14-sse-kms-quota",
+                        "title":  "Mô phỏng Hạn mức SSE-KMS và S3 Bucket Key",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/14-sse-kms-quota-simulator.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/14-sse-kms-quota-simulator.html",
+                        "description":  "Thử nghiệm tác động của lưu lượng S3 PUT/GET, hạn mức KMS theo Region và công tắc S3 Bucket Key lên độ nghẽn và chi phí API KMS",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-14"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
