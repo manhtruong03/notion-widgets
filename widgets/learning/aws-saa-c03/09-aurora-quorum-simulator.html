@@ -1,0 +1,390 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bàn Thử Nghiệm Aurora 6-Copy Quorum &amp; Failover vs RDS Multi-AZ</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-accent: #2563eb;
+      --w-ok: #059669;
+      --w-ok-bg: #ecfdf5;
+      --w-warn: #d97706;
+      --w-warn-bg: #fffbeb;
+      --w-err: #dc2626;
+      --w-err-bg: #fef2f2;
+      --w-purple: #7c3aed;
+      --w-purple-bg: #f5f3ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-accent: #60a5fa;
+        --w-ok: #34d399;
+        --w-ok-bg: rgba(16, 185, 129, 0.16);
+        --w-warn: #fbbf24;
+        --w-warn-bg: rgba(245, 158, 11, 0.16);
+        --w-err: #f87171;
+        --w-err-bg: rgba(239, 68, 68, 0.18);
+        --w-purple: #a78bfa;
+        --w-purple-bg: rgba(139, 92, 246, 0.16);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-accent);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .p-btn {
+      font-size: 9.2px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-accent); color: var(--w-accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.08fr 1.12fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .az-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .az-box {
+      border: 1px solid var(--w-border);
+      border-radius: 7px;
+      padding: 4px 5px;
+      background: var(--w-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .az-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .az-kill {
+      font-size: 8.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-muted);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .az-kill.down { background: var(--w-err-bg); color: var(--w-err); border-color: var(--w-err); }
+    .copies {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .copy-btn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 4px 2px;
+      border-radius: 5px;
+      border: 1px solid var(--w-ok);
+      background: var(--w-ok-bg);
+      color: var(--w-ok);
+      cursor: pointer;
+      text-align: center;
+    }
+    .copy-btn.dead {
+      border-color: var(--w-err);
+      background: var(--w-err-bg);
+      color: var(--w-err);
+      text-decoration: line-through;
+    }
+    .proxy-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.8px;
+      padding-top: 2px;
+      border-top: 1px dashed var(--w-border);
+    }
+    .toggle-btn {
+      font-size: 9.2px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-muted);
+      cursor: pointer;
+    }
+    .toggle-btn.on {
+      background: var(--w-purple-bg);
+      color: var(--w-purple);
+      border-color: var(--w-purple);
+    }
+
+    .q-bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .q-stat {
+      border-radius: 7px;
+      padding: 5px 7px;
+      border: 1px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .q-stat.ok { background: var(--w-ok-bg); border-color: var(--w-ok); color: var(--w-ok); }
+    .q-stat.err { background: var(--w-err-bg); border-color: var(--w-err); color: var(--w-err); }
+    .q-lbl { font-size: 8.8px; font-weight: 700; text-transform: uppercase; opacity: 0.9; }
+    .q-val { font-size: 11px; font-weight: 800; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      font-size: 9.5px;
+    }
+    .m-box {
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .m-box b { display: block; font-size: 10.5px; color: var(--w-text); }
+    .m-box span { font-size: 8.7px; color: var(--w-muted); }
+
+    .verdict {
+      font-size: 9.6px;
+      font-weight: 600;
+      padding: 4px 7px;
+      border-radius: 6px;
+      line-height: 1.3;
+    }
+    .v-ok { background: var(--w-ok-bg); color: var(--w-ok); }
+    .v-warn { background: var(--w-warn-bg); color: var(--w-warn); }
+    .v-err { background: var(--w-err-bg); color: var(--w-err); }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <span class="title">🧪 Mô phỏng Quorum 6 Bản sao Aurora (3 AZ) &amp; Tác động RDS Proxy</span>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset('ok')">6/6 Khỏe</button>
+      <button class="p-btn" onclick="applyPreset('az1')">Sập 1 AZ (4/6)</button>
+      <button class="p-btn" onclick="applyPreset('az1_plus1')">Sập 1 AZ + 1 Copy (3/6)</button>
+      <button class="p-btn" onclick="applyPreset('az2')">Sập 2 AZ (2/6)</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: INTERACTIVE 6 COPIES -->
+    <div class="pane">
+      <div class="az-grid">
+        <div class="az-box">
+          <div class="az-head"><span>AZ-1</span><button id="azBtn0" class="az-kill" onclick="toggleAZ(0)">Tắt AZ</button></div>
+          <div class="copies">
+            <button id="c0" class="copy-btn" onclick="toggleCopy(0)">C1</button>
+            <button id="c1" class="copy-btn" onclick="toggleCopy(1)">C2</button>
+          </div>
+        </div>
+        <div class="az-box">
+          <div class="az-head"><span>AZ-2</span><button id="azBtn1" class="az-kill" onclick="toggleAZ(1)">Tắt AZ</button></div>
+          <div class="copies">
+            <button id="c2" class="copy-btn" onclick="toggleCopy(2)">C3</button>
+            <button id="c3" class="copy-btn" onclick="toggleCopy(3)">C4</button>
+          </div>
+        </div>
+        <div class="az-box">
+          <div class="az-head"><span>AZ-3</span><button id="azBtn2" class="az-kill" onclick="toggleAZ(2)">Tắt AZ</button></div>
+          <div class="copies">
+            <button id="c4" class="copy-btn" onclick="toggleCopy(4)">C5</button>
+            <button id="c5" class="copy-btn" onclick="toggleCopy(5)">C6</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="proxy-row">
+        <span><b>Amazon RDS Proxy</b> (Gom pool &amp; rút ngắn Failover -66%):</span>
+        <button id="proxyBtn" class="toggle-btn" onclick="toggleProxy()">OFF</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: LIVE QUORUM & FAILOVER OUTPUT -->
+    <div class="pane">
+      <div class="q-bars">
+        <div id="wStat" class="q-stat ok">
+          <span class="q-lbl">Write Quorum (≥ 4/6)</span>
+          <span id="wVal" class="q-val">✅ 6/6 Ghi bình thường</span>
+        </div>
+        <div id="rStat" class="q-stat ok">
+          <span class="q-lbl">Read Quorum (≥ 3/6)</span>
+          <span id="rVal" class="q-val">✅ 6/6 Đọc bình thường</span>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="m-box">
+          <span>Failover Master ước tính</span>
+          <b id="foTime">~30 giây (Aurora gốc)</b>
+        </div>
+        <div class="m-box">
+          <span>So với RDS Multi-AZ (2 AZ)</span>
+          <b id="rdsCmp">~60–120s khi mất AZ-1</b>
+        </div>
+      </div>
+
+      <div id="verdict" class="verdict v-ok">
+        Cụm hoạt động đủ 6/6 bản sao — Peer-to-peer self-healing sẵn sàng bù khối lỗi tức thì.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const copies = [true, true, true, true, true, true];
+  let proxyOn = false;
+
+  function toggleCopy(idx) {
+    copies[idx] = !copies[idx];
+    render();
+  }
+
+  function toggleAZ(azIdx) {
+    const a = azIdx * 2, b = azIdx * 2 + 1;
+    const anyAlive = copies[a] || copies[b];
+    copies[a] = !anyAlive;
+    copies[b] = !anyAlive;
+    render();
+  }
+
+  function toggleProxy() {
+    proxyOn = !proxyOn;
+    render();
+  }
+
+  function applyPreset(name) {
+    if (name === 'ok') copies.splice(0, 6, true, true, true, true, true, true);
+    if (name === 'az1') copies.splice(0, 6, false, false, true, true, true, true);
+    if (name === 'az1_plus1') copies.splice(0, 6, false, false, false, true, true, true);
+    if (name === 'az2') copies.splice(0, 6, false, false, false, false, true, true);
+    render();
+  }
+
+  function render() {
+    const alive = copies.filter(Boolean).length;
+    const canWrite = alive >= 4;
+    const canRead = alive >= 3;
+
+    copies.forEach((ok, i) => {
+      const btn = document.getElementById('c' + i);
+      btn.className = 'copy-btn' + (ok ? '' : ' dead');
+      btn.textContent = ok ? ('C' + (i + 1) + ' ✓') : ('C' + (i + 1) + ' ✕');
+    });
+
+    for (let az = 0; az < 3; az++) {
+      const azDown = !copies[az * 2] && !copies[az * 2 + 1];
+      const b = document.getElementById('azBtn' + az);
+      b.className = 'az-kill' + (azDown ? ' down' : '');
+      b.textContent = azDown ? 'Bật AZ' : 'Tắt AZ';
+    }
+
+    const pBtn = document.getElementById('proxyBtn');
+    pBtn.className = 'toggle-btn' + (proxyOn ? ' on' : '');
+    pBtn.textContent = proxyOn ? 'ON (-66%)' : 'OFF';
+
+    const wStat = document.getElementById('wStat');
+    const rStat = document.getElementById('rStat');
+    wStat.className = 'q-stat ' + (canWrite ? 'ok' : 'err');
+    rStat.className = 'q-stat ' + (canRead ? 'ok' : 'err');
+    document.getElementById('wVal').textContent = (canWrite ? '✅ ' : '❌ ') + alive + '/6 ' + (canWrite ? 'Ghi OK' : 'Mất quyền Ghi');
+    document.getElementById('rVal').textContent = (canRead ? '✅ ' : '❌ ') + alive + '/6 ' + (canRead ? 'Đọc OK' : 'Mất quyền Đọc');
+
+    document.getElementById('foTime').textContent = proxyOn ? '~10 giây (Có RDS Proxy)' : '< 30 giây (Không Proxy)';
+    document.getElementById('rdsCmp').textContent = proxyOn ? '~20–40s (RDS + Proxy)' : '~60–120s (RDS Multi-AZ)';
+
+    const v = document.getElementById('verdict');
+    if (alive === 6) {
+      v.className = 'verdict v-ok';
+      v.textContent = 'Đủ 6/6 bản sao trên 3 AZ — Cả Đọc và Ghi đều khỏe mạnh.';
+    } else if (canWrite) {
+      v.className = 'verdict v-ok';
+      v.textContent = 'Sống sót trọn vẹn dù mất tới 1 AZ (còn ' + alive + '/6 ≥ 4) — Cả Đọc & Ghi vẫn tiếp tục!';
+    } else if (canRead) {
+      v.className = 'verdict v-warn';
+      v.textContent = 'Mất ' + (6 - alive) + ' bản sao (còn 3/6): Chỉ còn ĐỌC (Read-Only), ngừng GHI vì thiếu Quorum 4/6.';
+    } else {
+      v.className = 'verdict v-err';
+      v.textContent = 'Chỉ còn ' + alive + '/6 (< 3): Mất cả Đọc & Ghi tại Region này → Cần Aurora Global Database (RTO < 1 phút)!';
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
+

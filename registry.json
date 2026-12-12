@@ -191,6 +191,23 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-09-aurora-quorum-simulator",
+                        "title":  "Mô phỏng Quorum 6 Bản sao Aurora (3 AZ) \u0026 Tác động RDS Proxy",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/09-aurora-quorum-simulator.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/09-aurora-quorum-simulator.html",
+                        "description":  "Thử ngắt từng AZ hoặc từng bản sao trong 6 bản sao lưu trữ của Aurora để quan sát trực tiếp ngưỡng Write Quorum (4/6), Read Quorum (3/6) và tác động giảm 66% thời gian Failover của RDS Proxy.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-09",
+                                     "aurora",
+                                     "rds-proxy"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
