@@ -1,0 +1,372 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="stylesheet" href="../../../shared/notion-theme.css" />
+  <script src="../../../shared/notion-widget.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bộ tính Quyết định Di chuyển Dữ liệu: Mạng (DataSync) vs AWS Snowball Edge</title>
+  <style>
+    :root {
+      --w-bg: #ffffff;
+      --w-surface: #f8fafc;
+      --w-border: #cbd5e1;
+      --w-text: #0f172a;
+      --w-muted: #475569;
+      --w-blue: #2563eb;
+      --w-blue-bg: #dbeafe;
+      --w-green: #059669;
+      --w-green-bg: #d1fae5;
+      --w-amber: #b45309;
+      --w-amber-bg: #fef3c7;
+      --w-red: #dc2626;
+      --w-red-bg: #fee2e2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --w-bg: #191919;
+        --w-surface: #222222;
+        --w-border: #383838;
+        --w-text: #f1f5f9;
+        --w-muted: #94a3b8;
+        --w-blue: #60a5fa;
+        --w-blue-bg: rgba(37, 99, 235, 0.22);
+        --w-green: #34d399;
+        --w-green-bg: rgba(16, 185, 129, 0.2);
+        --w-amber: #fbbf24;
+        --w-amber-bg: rgba(245, 158, 11, 0.2);
+        --w-red: #f87171;
+        --w-red-bg: rgba(239, 68, 68, 0.2);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--w-bg);
+      color: var(--w-text);
+      padding: 4px;
+      max-height: 215px;
+      overflow: hidden;
+    }
+    .card {
+      border: 1px solid var(--w-border);
+      border-radius: 10px;
+      background: var(--w-surface);
+      padding: 7px 10px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--w-blue);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presets { display: flex; gap: 3px; flex-shrink: 0; }
+    .p-btn {
+      font-size: 8.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-bg);
+      color: var(--w-text);
+      cursor: pointer;
+    }
+    .p-btn:hover { border-color: var(--w-blue); color: var(--w-blue); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 460px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 2px; }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--w-blue);
+      font-size: 9px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--w-blue);
+      cursor: pointer;
+    }
+    .bw-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .bw-btn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 3px 4px;
+      border-radius: 5px;
+      border: 1px solid var(--w-border);
+      background: var(--w-surface);
+      color: var(--w-muted);
+      cursor: pointer;
+    }
+    .bw-btn.active {
+      background: var(--w-blue-bg);
+      border-color: var(--w-blue);
+      color: var(--w-blue);
+    }
+
+    .verdict {
+      border-radius: 7px;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--w-border);
+    }
+    .v-online { background: var(--w-green-bg); border-color: var(--w-green); color: var(--w-green); }
+    .v-snow { background: var(--w-amber-bg); border-color: var(--w-amber); color: var(--w-amber); }
+    .v-title { font-size: 10.5px; font-weight: 800; }
+    .v-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: var(--w-bg);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .m-box {
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      border-radius: 6px;
+      padding: 4px 7px;
+    }
+    .m-k { font-size: 7.8px; font-weight: 700; color: var(--w-muted); text-transform: uppercase; }
+    .m-v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--w-text);
+      margin-top: 1px;
+    }
+
+    .bar-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--w-muted);
+    }
+    .track {
+      position: relative;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--w-surface);
+      border: 1px solid var(--w-border);
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    .thresh-line {
+      position: absolute;
+      left: 35%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--w-red);
+    }
+    .note {
+      font-size: 8.3px;
+      color: var(--w-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="top-bar">
+    <div class="title">⚖️ Quy tắc 7 Ngày: Mạng (AWS DataSync) vs AWS Snowball Edge</div>
+    <div class="presets">
+      <button class="p-btn" onclick="applyPreset(10, 1000, 80)">10 TB · 1 Gbps</button>
+      <button class="p-btn" onclick="applyPreset(100, 1000, 80)">100 TB · 1 Gbps</button>
+      <button class="p-btn" onclick="applyPreset(1000, 10000, 80)">1 PB · 10 Gbps</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="pane">
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>Dung lượng dữ liệu</span>
+          <span class="val" id="vol-lbl">100 TB</span>
+        </div>
+        <input type="range" id="vol" min="1" max="1000" step="1" value="100" oninput="update()" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>Đường truyền mạng</span>
+          <span class="val" id="bw-lbl">1 Gbps</span>
+        </div>
+        <div class="bw-btns">
+          <button class="bw-btn" id="bw-100" onclick="setBw(100)">100 Mbps</button>
+          <button class="bw-btn active" id="bw-1000" onclick="setBw(1000)">1 Gbps</button>
+          <button class="bw-btn" id="bw-10000" onclick="setBw(10000)">10 Gbps</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>Tỷ lệ băng thông khả dụng</span>
+          <span class="val" id="util-lbl">80%</span>
+        </div>
+        <input type="range" id="util" min="20" max="100" step="5" value="80" oninput="update()" />
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="verdict v-snow" id="verdict">
+        <span class="v-title" id="v-title">📦 Đặt AWS Snowball Edge</span>
+        <span class="v-pill" id="v-pill">&gt; 7 ngày</span>
+      </div>
+
+      <div class="metrics">
+        <div class="m-box">
+          <div class="m-k">Thời gian tải qua mạng</div>
+          <div class="m-v" id="time-out">11.6 ngày</div>
+        </div>
+        <div class="m-box">
+          <div class="m-k">Số thiết bị Snowball (210 TB)</div>
+          <div class="m-v" id="dev-out">1 thiết bị</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-head">
+          <span>0 ngày</span>
+          <span style="color:var(--w-red);">Ngưỡng 7 ngày</span>
+          <span>20+ ngày</span>
+        </div>
+        <div class="track">
+          <div class="fill" id="bar-fill" style="width:58%; background:var(--w-amber);"></div>
+          <div class="thresh-line"></div>
+        </div>
+      </div>
+
+      <div class="note" id="note-out">Đường truyền mất 11.6 ngày (&gt; 1 tuần) → Chuyển ngoại tuyến bằng Snowball Edge.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let bwMbps = 1000;
+
+  function setBw(val) {
+    bwMbps = val;
+    document.querySelectorAll('.bw-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('bw-' + val).classList.add('active');
+    document.getElementById('bw-lbl').textContent = val >= 1000 ? (val / 1000) + ' Gbps' : val + ' Mbps';
+    update();
+  }
+
+  function applyPreset(tb, bw, util) {
+    document.getElementById('vol').value = tb;
+    document.getElementById('util').value = util;
+    setBw(bw);
+  }
+
+  function formatTime(hours) {
+    if (hours < 48) return hours.toFixed(1) + ' giờ';
+    const days = hours / 24;
+    if (days < 365) return days.toFixed(1) + ' ngày';
+    return (days / 365).toFixed(2) + ' năm';
+  }
+
+  function update() {
+    const tb = Number(document.getElementById('vol').value);
+    const util = Number(document.getElementById('util').value);
+
+    document.getElementById('vol-lbl').textContent = tb >= 1000 ? '1 PB (1000 TB)' : tb + ' TB';
+    document.getElementById('util-lbl').textContent = util + '%';
+
+    // 1 TB = 8,000,000 Megabits (decimal) -> effective Mbps = bwMbps * util/100
+    // Aligns closely with AWS Slide 03 (~80% usable efficiency: 100TB @ 1Gbps ~ 11.6-12 days)
+    const effectiveMbps = bwMbps * (util / 100);
+    const totalSeconds = (tb * 8000000) / effectiveMbps;
+    const totalHours = totalSeconds / 3600;
+    const totalDays = totalHours / 24;
+
+    const devices = Math.ceil(tb / 210);
+    const useSnowball = totalDays > 7;
+
+    document.getElementById('time-out').textContent = formatTime(totalHours);
+    document.getElementById('dev-out').textContent = devices + ' thiết bị';
+
+    const verdict = document.getElementById('verdict');
+    const vTitle = document.getElementById('v-title');
+    const vPill = document.getElementById('v-pill');
+    const fill = document.getElementById('bar-fill');
+    const note = document.getElementById('note-out');
+
+    const pct = Math.min(100, (totalDays / 20) * 100);
+    fill.style.width = Math.max(4, pct) + '%';
+
+    if (useSnowball) {
+      verdict.className = 'verdict v-snow';
+      vTitle.textContent = '📦 Đặt AWS Snowball Edge';
+      vPill.textContent = '> 7 ngày';
+      fill.style.background = 'var(--w-amber)';
+      note.textContent = 'Tải mạng mất ' + formatTime(totalHours) + ' → Chuyển vật lý (' + devices + ' hộp 210 TB) nhanh & an toàn hơn.';
+    } else {
+      verdict.className = 'verdict v-online';
+      vTitle.textContent = '⚡ Tải qua Mạng (AWS DataSync)';
+      vPill.textContent = '≤ 7 ngày';
+      fill.style.background = 'var(--w-green)';
+      note.textContent = 'Chỉ mất ' + formatTime(totalHours) + ' → Chạy DataSync (tối đa 10 Gbps/agent) kèm giới hạn băng thông.';
+    }
+  }
+  update();
+</script>
+</body>
+</html>
+

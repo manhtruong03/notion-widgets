@@ -287,6 +287,21 @@
                                  ],
                         "recommended_height":  215,
                         "updated_at":  "2026-12-12"
+                    },
+                    {
+                        "id":  "aws-saa-c03-16-migration-bandwidth-calc",
+                        "title":  "Bộ tính Quyết định Di chuyển Dữ liệu: Mạng (DataSync) vs AWS Snowball Edge",
+                        "category":  "learning",
+                        "group":  "aws-saa-c03",
+                        "path":  "widgets/learning/aws-saa-c03/16-migration-bandwidth-calc.html",
+                        "embed_url":  "https://manhtruong03.github.io/notion-widgets/widgets/learning/aws-saa-c03/16-migration-bandwidth-calc.html",
+                        "description":  "Thử thay đổi dung lượng (1 TB – 1 PB), băng thông (100 Mbps – 10 Gbps) và tỷ lệ băng thông khả dụng để kiểm chứng Quy tắc 7 ngày chọn DataSync hay AWS Snowball Edge.",
+                        "tags":  [
+                                     "aws-saa-c03",
+                                     "section-16"
+                                 ],
+                        "recommended_height":  215,
+                        "updated_at":  "2026-12-12"
                     }
                 ]
 }
